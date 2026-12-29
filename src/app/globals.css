@@ -1,0 +1,25 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0a0b0f; color: #e8eaf0; font: 15px/1.55 ui-sans-serif, system-ui, sans-serif; }
+.nav { display: flex; gap: 18px; align-items: center; padding: 14px 22px; border-bottom: 1px solid #1c1f2b; position: sticky; top: 0; background: rgba(10,11,15,.9); backdrop-filter: blur(8px); }
+.nav a { color: #9aa1b5; text-decoration: none; font-size: 14px; }
+.nav a:hover { color: #fff; }
+.brand { color: #fff; font-weight: 700; letter-spacing: 1px; margin-right: 10px; }
+.main { max-width: 880px; margin: 0 auto; padding: 26px 20px 80px; }
+h1 { font-size: 22px; margin: 6px 0 18px; }
+h2 { font-size: 16px; color: #aab2c8; margin: 22px 0 10px; }
+.card { background: #12141c; border: 1px solid #1e2230; border-radius: 12px; padding: 16px 18px; margin: 12px 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.k { color: #7d8499; font-size: 12px; text-transform: uppercase; letter-spacing: .8px; }
+.v { font-size: 17px; margin-top: 4px; }
+.ok { color: #4ade80; } .warn { color: #fbbf24; } .bad { color: #f87171; }
+input, textarea, select { background: #0d0f16; border: 1px solid #252a3a; color: #e8eaf0; border-radius: 8px; padding: 9px 12px; font: inherit; width: 100%; }
+button, .btn { background: #2b62f6; border: 0; color: #fff; border-radius: 8px; padding: 9px 16px; font: inherit; cursor: pointer; }
+button:hover, .btn:hover { background: #1e4fd0; }
+button:disabled { opacity: .5; cursor: default; }
+.msg { padding: 10px 14px; border-radius: 12px; margin: 8px 0; max-width: 85%; white-space: pre-wrap; word-break: break-word; }
+.msg.user { background: #1d2440; margin-left: auto; }
+.msg.ai { background: #14161f; border: 1px solid #232838; }
+.typing { color: #7d8499; font-style: italic; }
+.row { display: flex; gap: 10px; align-items: center; }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; background: #1a1e2c; border: 1px solid #262c40; }

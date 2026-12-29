@@ -1,0 +1,24 @@
+name: sentinel-heartbeat
+
+# The 24/7 pulse: hits /api/tick every 15 minutes so agents process chat jobs,
+# wake self-invocations, run due routines, and do proactive self-reviews —
+# independent of Vercel's own cron (once-per-day floor on Hobby).
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  tick:
+    if: github.repository == 'webdevshayan/sentinel'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tick the brain
+        run: |
+          code=$(curl -s -o /tmp/tick.json -w '%{http_code}' -m 90 \
+            -X POST "${{ secrets.SENTINEL_URL }}/api/tick" \
+            -H "Authorization: Bearer ${{ secrets.SENTINEL_TICK_SECRET }}" || echo "000")
+          echo "tick status: $code"
+          head -c 600 /tmp/tick.json 2>/dev/null || true
+          if [ "$code" != "200" ]; then echo "::warning::sentinel tick returned $code"; fi

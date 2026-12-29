@@ -1,0 +1,13 @@
+{
+  "crons": [
+    {
+      "path": "/api/tick",
+      "schedule": "0 12 * * *"
+    }
+  ],
+  "functions": {
+    "src/app/api/**/route.ts": {
+      "maxDuration": 60
+    }
+  }
+}
