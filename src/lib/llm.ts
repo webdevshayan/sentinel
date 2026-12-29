@@ -44,7 +44,10 @@ async function providerRow(userId: string, providerId?: string): Promise<Provide
         [userId],
       );
   const row = rows[0];
-  if (!row) throw new Error("no AI provider configured — add a provider and at least one key in Keys");
+  if (!row) {
+    const { HttpError } = await import("@/lib/http");
+    throw new HttpError(400, "no AI provider configured — add a provider and at least one key in AI keys");
+  }
   return { id: String(row.id), name: String(row.name), base_url: String(row.base_url), model: String(row.model) };
 }
 
