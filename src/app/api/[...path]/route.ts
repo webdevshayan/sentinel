@@ -233,7 +233,12 @@ async function handle(req: NextRequest, parts: string[]): Promise<HandleResult> 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
   if (!checkAuth(req, "/api/" + path.join("/"))) return NextResponse.json({ error: "bad or missing X-Sentinel-Secret" }, { status: 401 });
-  const out = await handle(req, path);
+  let out;
+  try {
+    out = await handle(req, path);
+  } catch (e: any) {
+    return NextResponse.json({ error: String(e.message || e), hint: e.message?.includes("no database") ? "set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN" : undefined }, { status: 500 });
+  }
   const res = NextResponse.json(out.body, { status: out.status });
   if ((out as any).cookie) res.headers.append("set-cookie", (out as any).cookie);
   return res;
@@ -242,7 +247,12 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ path: strin
 export async function POST(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
   if (!checkAuth(req, "/api/" + path.join("/"))) return NextResponse.json({ error: "bad or missing X-Sentinel-Secret" }, { status: 401 });
-  const out = await handle(req, path);
+  let out;
+  try {
+    out = await handle(req, path);
+  } catch (e: any) {
+    return NextResponse.json({ error: String(e.message || e), hint: e.message?.includes("no database") ? "set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN" : undefined }, { status: 500 });
+  }
   const res = NextResponse.json(out.body, { status: out.status });
   if ((out as any).cookie) res.headers.append("set-cookie", (out as any).cookie);
   return res;
@@ -251,7 +261,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ path: stri
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
   if (!checkAuth(req, "/api/" + path.join("/"))) return NextResponse.json({ error: "bad or missing X-Sentinel-Secret" }, { status: 401 });
-  const out = await handle(req, path);
+  let out;
+  try {
+    out = await handle(req, path);
+  } catch (e: any) {
+    return NextResponse.json({ error: String(e.message || e), hint: e.message?.includes("no database") ? "set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN" : undefined }, { status: 500 });
+  }
   return NextResponse.json(out.body, { status: out.status });
 }
 
