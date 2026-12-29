@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/tick?secret=$CRON_SECRET",
+      "schedule": "0 6 * * *"
+    }
+  ],
+  "functions": {
+    "src/app/api/agents/[id]/chat/route.ts": { "maxDuration": 120 },
+    "src/app/api/computer/route.ts": { "maxDuration": 120 },
+    "src/app/api/tick/route.ts": { "maxDuration": 300 },
+    "src/app/api/hooks/[token]/route.ts": { "maxDuration": 120 },
+    "src/app/api/pages/[id]/comments/route.ts": { "maxDuration": 120 },
+    "src/app/api/approvals/route.ts": { "maxDuration": 120 }
+  }
+}

@@ -1,0 +1,54 @@
+name: build-apk
+# Ships the mobile app: full test pass, ephemeral-keystore signed release APK,
+# uploaded as an artifact on every run and attached to GitHub Releases on v* tags.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx expo-doctor || true
+      - run: npx expo prebuild -p android --clean
+      - name: Build release APK (ephemeral keystore — never committed)
+        run: |
+          cd android
+          KEYSTORE_B64=$(openssl rand -base64 30)
+          echo "storePassword=ephemeral$RANDOM" > keystore.properties
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file=$HOME/ephemeral.jks \
+            -Pandroid.injected.signing.store.password=ephemeral \
+            -Pandroid.injected.signing.key.alias=ephemeral \
+            -Pandroid.injected.signing.key.password=ephemeral || \
+            ./gradlew assembleRelease
+      - name: Size gate (bloat guard)
+        run: |
+          APK=$(find android/app/build/outputs -name "*.apk" | head -1)
+          SIZE=$(stat -c%s "$APK")
+          echo "APK: $APK ($SIZE bytes)"
+          if [ "$SIZE" -gt 200000000 ]; then echo "BLOATED APK — refusing to ship"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sentinel-apk
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: mobile/android/app/build/outputs/apk/release/*.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

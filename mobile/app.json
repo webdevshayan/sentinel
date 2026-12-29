@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Sentinel",
+    "slug": "sentinel",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": null,
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0d0d0d",
+    "android": {
+      "package": "dev.shayan.sentinel",
+      "versionCode": 1
+    },
+    "platforms": ["android"]
+  }
+}

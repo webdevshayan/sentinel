@@ -1,0 +1,22 @@
+name: heartbeat
+# The REAL 24/7 pulse: Vercel Hobby cron runs once per day, so this workflow
+# pings /api/tick every 5 minutes — matching the product's minimum routine
+# granularity. Also out-of-band probes exhausted AI keys so the first user
+# call never waits on a dead account.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping tick
+        run: |
+          STATUS=$(curl -s -o /tmp/tick.json -w "%{http_code}" -X POST \
+            -H "authorization: Bearer ${{ secrets.HEARTBEAT_TICK_SECRET }}" \
+            "${{ secrets.HEARTBEAT_URL }}/api/tick" --max-time 240 || echo "000")
+          echo "tick status: $STATUS"
+          cat /tmp/tick.json || true
+          if [ "$STATUS" = "000" ]; then echo "endpoint unreachable"; exit 1; fi
