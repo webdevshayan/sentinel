@@ -10,3 +10,5 @@ mobile/android/
 mobile/ios/
 *.apk
 .DS_Store
+.vercel
+.env*

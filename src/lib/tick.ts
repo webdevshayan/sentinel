@@ -110,25 +110,37 @@ export async function tick(userId?: string): Promise<TickResult> {
   // 3. key probes — recover limited/error keys out-of-band
   const userFilter = userId ? [userId] : (await db.q("SELECT DISTINCT user_id FROM sg_provider_keys LIMIT 200")).map((r) => String(r.user_id));
   for (const uid of userFilter) {
-    const { listAiProviders } = await import("@/lib/llmProviders");
-    const providers = await listAiProviders(uid);
-    for (const provider of providers) {
-      const keys = await listProviderKeys(uid, provider.id);
-      for (const key of keys) {
-        if (key.status === "healthy" || key.status === "disabled") continue;
-        if (key.status === "limited" && key.limited_until > now) continue; // still cooling down
-        result.keysProbed += 1;
-        const apiKey = open(key.key_enc);
-        const probe = await probeKey(provider.base_url, apiKey);
-        if (probe.ok) {
-          await markSuccess(key.id);
-          result.keysRecovered += 1;
-        } else if (probe.status === 401 || probe.status === 403) {
-          await markFailure(key.id, probe.status, probe.message);
-        } else {
-          await markFailure(key.id, probe.status === 429 ? 429 : 500, probe.message);
+    try {
+      const { listAiProviders } = await import("@/lib/llmProviders");
+      const providers = await listAiProviders(uid);
+      for (const provider of providers) {
+        const keys = await listProviderKeys(uid, provider.id);
+        for (const key of keys) {
+          if (key.status === "healthy" || key.status === "disabled") continue;
+          if (key.status === "limited" && key.limited_until > now) continue; // still cooling down
+          result.keysProbed += 1;
+          let apiKey = "";
+          try {
+            apiKey = open(key.key_enc);
+          } catch {
+            // sealed under a different/rotated server secret — unrecoverable here
+            await markFailure(key.id, 401, "key blob does not match the current server secret — re-add it");
+            continue;
+          }
+          const probe = await probeKey(provider.base_url, apiKey);
+          if (probe.ok) {
+            await markSuccess(key.id);
+            result.keysRecovered += 1;
+          } else if (probe.status === 401 || probe.status === 403) {
+            await markFailure(key.id, probe.status, probe.message);
+          } else {
+            await markFailure(key.id, probe.status === 429 ? 429 : 500, probe.message);
+          }
         }
       }
+    } catch (probeErr) {
+      // one user's pool must never kill the heartbeat
+      console.error("[sentinel] tick probe failed for user:", probeErr);
     }
   }
 
