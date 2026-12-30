@@ -12,19 +12,20 @@ interface AgentItem {
   section: string;
 }
 
+// Route group (app) serves pages at the site root — do NOT prefix with /app.
 const NAV = [
-  { href: "/app", label: "Dashboard", section: "" },
-  { href: "/app/approvals", label: "Approvals", section: "" },
-  { href: "/app/routines", label: "Routines", section: "" },
-  { href: "/app/runs", label: "Run history", section: "" },
-  { href: "/app/pages", label: "Pages", section: "" },
-  { href: "/app/templates", label: "Templates", section: "" },
-  { href: "/app/keys", label: "AI keys", section: "Infrastructure" },
-  { href: "/app/browser", label: "Browser keys", section: "Infrastructure" },
-  { href: "/app/nodes", label: "Your hardware", section: "Infrastructure" },
-  { href: "/app/vault", label: "Vault", section: "Infrastructure" },
-  { href: "/app/connectors", label: "Connectors", section: "Infrastructure" },
-  { href: "/app/audit", label: "Audit log", section: "Infrastructure" },
+  { href: "/", label: "Dashboard", section: "" },
+  { href: "/approvals", label: "Approvals", section: "" },
+  { href: "/routines", label: "Routines", section: "" },
+  { href: "/runs", label: "Run history", section: "" },
+  { href: "/pages", label: "Pages", section: "" },
+  { href: "/templates", label: "Templates", section: "" },
+  { href: "/keys", label: "AI keys", section: "Infrastructure" },
+  { href: "/browser", label: "Browser keys", section: "Infrastructure" },
+  { href: "/nodes", label: "Your hardware", section: "Infrastructure" },
+  { href: "/vault", label: "Vault", section: "Infrastructure" },
+  { href: "/connectors", label: "Connectors", section: "Infrastructure" },
+  { href: "/audit", label: "Audit log", section: "Infrastructure" },
 ];
 
 export function ShellClient({
@@ -75,7 +76,7 @@ export function ShellClient({
         <nav className="nav">
           <div className="section">Agents</div>
           {main.map((a) => (
-            <Link key={a.id} href={`/app/agent/${a.id}`} className={`agent-item ${pathname === `/app/agent/${a.id}` ? "active" : ""}`}>
+            <Link key={a.id} href={`/agent/${a.id}`} className={`agent-item ${pathname === `/agent/${a.id}` ? "active" : ""}`}>
               <span>
                 {a.is_primary ? "★ " : ""}
                 {a.name}
@@ -84,7 +85,7 @@ export function ShellClient({
           ))}
           {hidden.length > 0 ? <div className="section">Hidden</div> : null}
           {hidden.map((a) => (
-            <Link key={a.id} href={`/app/agent/${a.id}`} className={`agent-item ${pathname === `/app/agent/${a.id}` ? "active" : ""}`}>
+            <Link key={a.id} href={`/agent/${a.id}`} className={`agent-item ${pathname === `/agent/${a.id}` ? "active" : ""}`}>
               <span>{a.name}</span>
             </Link>
           ))}

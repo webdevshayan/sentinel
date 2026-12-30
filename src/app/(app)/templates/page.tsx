@@ -64,7 +64,7 @@ export default function Templates() {
                     className="btn small primary"
                     onClick={async () => {
                       await api("/api/templates", { method: "PUT", body: JSON.stringify({ templateId: t.id }) });
-                      location.href = "/app";
+                      location.href = "/";
                     }}
                   >
                     install

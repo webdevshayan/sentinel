@@ -23,7 +23,7 @@ export default function Signin() {
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error ?? "failed");
-      router.push("/app");
+      router.push("/");
     } catch (e) {
       setErr(e instanceof Error ? e.message : "failed");
     } finally {

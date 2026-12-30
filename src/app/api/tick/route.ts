@@ -14,7 +14,11 @@ function authorized(request: Request): boolean {
   const given = url.searchParams.get("secret") ?? "";
   const bearer = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (!secret) return false; // no CRON_SECRET configured → ticks only run inside webhook opportunistically
-  return constantTimeEqual(given, secret) || constantTimeEqual(bearer, secret);
+  if (constantTimeEqual(given, secret) || constantTimeEqual(bearer, secret)) return true;
+  // Vercel Cron cannot send headers or interpolate env into vercel.json paths.
+  // Opt in per-environment to trust Vercel's x-vercel-cron marker (off by default;
+  // the GitHub Actions heartbeat with a real secret is the recommended pulse).
+  return process.env.CRON_TRUST_VERCEL_CRON === "1" && request.headers.get("x-vercel-cron") === "1";
 }
 
 export async function GET(request: Request): Promise<Response> {

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Standalone migration runner — same migrations the server auto-runs on boot.
 // Usage: node scripts/migrate.mjs
-import { readFile, readdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 
@@ -20,7 +21,7 @@ async function main() {
     const { createClient } = require("@libsql/client");
     const client = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN ?? "" });
     for (const f of files) {
-      const text = readFile(path.join(dir, f), "utf8");
+      const text = await readFile(path.join(dir, f), "utf8");
       const stmts = text.split(";").map((s) => s.replace(/--[^\n]*/g, "").trim()).filter(Boolean);
       await client.batch(stmts.map((sql) => ({ sql, args: [] })), "write");
     }
@@ -28,7 +29,7 @@ async function main() {
     const pg = require("postgres");
     const sql = pg(url, { prepare: false });
     for (const f of files) {
-      const text = readFile(path.join(dir, f), "utf8");
+      const text = await readFile(path.join(dir, f), "utf8");
       const stmts = text.split(";").map((s) => s.replace(/--[^\n]*/g, "").trim()).filter(Boolean);
       for (const stmt of stmts) await sql.unsafe(stmt);
     }
