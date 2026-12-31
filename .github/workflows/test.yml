@@ -1,0 +1,32 @@
+name: test-e2e
+
+# Runs the full end-to-end rig on every push to main and every PR:
+# builds the app, boots it, and drives the real API surface — auth sessions,
+# agents, the zero-delay key pool (failover walk + probe recovery), vault
+# sealing with leak checks, files, routines, audit trail, skills, approvals.
+# The mock provider lives in dev-tools/mock-provider.mjs; all state in /tmp.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+      - name: Run e2e rig
+        run: node dev-tools/e2e.mjs
+        timeout-minutes: 8
