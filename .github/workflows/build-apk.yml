@@ -227,4 +227,5 @@ jobs:
               --target "$GITHUB_SHA" \
               --repo "$GITHUB_REPOSITORY"
           fi
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets --jq '"release: " + .url, (.assets[] | "asset: \(.name) (\(.size) bytes)"'
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq '"release: " + .url'
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "asset: " + .name + " (" + (.size | tostring) + " bytes)"'
