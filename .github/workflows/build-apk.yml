@@ -219,7 +219,9 @@ jobs:
           EOF
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$TAG" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
+            # --draft=false: GitHub turns a release into a draft if its tag is
+            # ever deleted and re-pushed; a finished run must leave it public.
+            gh release edit "$TAG" --notes-file notes.md --draft=false --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG" "$APK_PATH" \
               --title "Sentinel $VERSION — Android" \
