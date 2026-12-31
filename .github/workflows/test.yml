@@ -30,3 +30,36 @@ jobs:
       - name: Run e2e rig
         run: node dev-tools/e2e.mjs
         timeout-minutes: 8
+
+  # Cheap guard for the release path (build-apk.yml): regenerate the Android
+  # project without an SDK and assert the release signing from app.plugin.js
+  # was injected. No Gradle build — that only runs for releases.
+  mobile-prebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+        working-directory: mobile
+
+      - run: npx expo prebuild --platform android --clean
+        working-directory: mobile
+
+      - name: Release signing is wired in
+        run: |
+          set -euo pipefail
+          G=mobile/android/app/build.gradle
+          grep -q 'signingConfig signingConfigs.release' "$G"
+          grep -q 'SENTINEL_ANDROID_KEYSTORE_PATH' "$G"
+          test -f mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp
+          echo "prebuild OK: release signing + launcher icons present"

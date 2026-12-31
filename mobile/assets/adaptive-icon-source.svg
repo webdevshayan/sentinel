@@ -1,0 +1,9 @@
+<!-- Foreground only: no background (app.json supplies backgroundColor) and the
+     mark scaled into Android's adaptive-icon safe zone (centre 66%). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <g transform="translate(256 256) scale(0.86) translate(-256 -256)">
+    <path d="M256 84 L396 256 L256 428 L116 256 Z" fill="none" stroke="#2b62f6" stroke-width="28" stroke-linejoin="round"/>
+    <path d="M256 168 L324 256 L256 344 L188 256 Z" fill="#2b62f6"/>
+    <circle cx="256" cy="256" r="26" fill="#0d0d0d"/>
+  </g>
+</svg>

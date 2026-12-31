@@ -1,54 +1,206 @@
 name: build-apk
-# Ships the mobile app: full test pass, ephemeral-keystore signed release APK,
-# uploaded as an artifact on every run and attached to GitHub Releases on v* tags.
+
+# Builds the Android app as a release APK signed with the repo's release key
+# and publishes it as a GitHub Release.
+#
+#   push tag v<version>   -> release v<version> with Sentinel-<version>.apk
+#   manual dispatch       -> release for the version in mobile/app.json
+#
+# The tag must match "version" in mobile/app.json. The signing key lives in
+# Actions secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD). There is no fallback to the debug
+# key: a missing or wrong key fails the build instead of publishing an APK that
+# could never be updated in place.
+
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: write # create the release and upload the APK
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: "1"
+  EXPO_NO_TELEMETRY: "1"
+  # SHA-256 fingerprint of the release certificate. Rotating the signing key
+  # means updating this too, on purpose — see mobile/README.md.
+  EXPECTED_SIGNER_SHA256: a9070cfd307d3aa2fb42efbefaffaea87f1b2a040a6d4c7b9fd2a9adb7bc6a88
+
 jobs:
   apk:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: mobile
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
+      - name: Resolve version (tag must match mobile/app.json)
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./mobile/app.json').expo.version")
+          CODE=$(node -p "require('./mobile/app.json').expo.android.versionCode")
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            if [ "$TAG" != "v$VERSION" ]; then
+              echo "::error::tag $TAG does not match mobile/app.json version $VERSION"
+              exit 1
+            fi
+          else
+            TAG="v$VERSION"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "releasing $TAG (version $VERSION, versionCode $CODE)"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - run: npm ci
-      - run: npx expo-doctor || true
-      - run: npx expo prebuild -p android --clean
-      - name: Build release APK (ephemeral keystore — never committed)
-        run: |
-          cd android
-          KEYSTORE_B64=$(openssl rand -base64 30)
-          echo "storePassword=ephemeral$RANDOM" > keystore.properties
-          ./gradlew assembleRelease \
-            -Pandroid.injected.signing.store.file=$HOME/ephemeral.jks \
-            -Pandroid.injected.signing.store.password=ephemeral \
-            -Pandroid.injected.signing.key.alias=ephemeral \
-            -Pandroid.injected.signing.key.password=ephemeral || \
-            ./gradlew assembleRelease
-      - name: Size gate (bloat guard)
-        run: |
-          APK=$(find android/app/build/outputs -name "*.apk" | head -1)
-          SIZE=$(stat -c%s "$APK")
-          echo "APK: $APK ($SIZE bytes)"
-          if [ "$SIZE" -gt 200000000 ]; then echo "BLOATED APK — refusing to ship"; exit 1; fi
-      - uses: actions/upload-artifact@v4
+
+      - uses: android-actions/setup-android@v3
         with:
-          name: sentinel-apk
-          path: mobile/android/app/build/outputs/apk/release/*.apk
-      - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: mobile/android/app/build/outputs/apk/release/*.apk
+          # Anything else AGP needs (another platform/NDK) it downloads itself.
+          packages: platform-tools platforms;android-35 platforms;android-36 build-tools;35.0.0 build-tools;36.0.0 ndk;27.1.12297006 cmake;3.22.1
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install JS dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Generate the Android project (applies app.plugin.js)
+        working-directory: mobile
+        run: npx expo prebuild --platform android --clean
+
+      - name: Write the release keystore
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::ANDROID_KEYSTORE_* secrets are missing — see mobile/README.md"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sentinel-release.jks"
+          echo "keystore written ($(stat -c%s "$RUNNER_TEMP/sentinel-release.jks") bytes)"
+
+      - name: Build signed release APK
+        working-directory: mobile/android
+        env:
+          SENTINEL_ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/sentinel-release.jks
+          SENTINEL_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SENTINEL_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SENTINEL_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+            --no-daemon --stacktrace
+
+      - name: Verify signer, size and metadata
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=mobile/android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+
+          # Signer: must be the repo's release certificate, not the RN template's debug key.
+          "$BT/apksigner" verify --print-certs --verbose "$APK" > certs.txt
+          grep "Signer #1 certificate DN" certs.txt
+          FINGERPRINT=$(grep "Signer #1 certificate SHA-256 digest" certs.txt | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "signer sha256: $FINGERPRINT"
+          if [ "$FINGERPRINT" != "$EXPECTED_SIGNER_SHA256" ]; then
+            echo "::error::APK is signed by the wrong certificate (expected $EXPECTED_SIGNER_SHA256)"
+            exit 1
+          fi
+
+          # Size guard.
+          SIZE=$(stat -c%s "$APK")
+          echo "APK size: $SIZE bytes"
+          if [ "$SIZE" -gt 200000000 ]; then
+            echo "::error::APK is over 200 MB — refusing to ship"
+            exit 1
+          fi
+
+          MIN_SDK=$("$BT/aapt" dump badging "$APK" 2>/dev/null | sed -n "s/.*sdkVersion:'\([0-9]*\)'.*/\1/p" || true)
+
+          OUT="$RUNNER_TEMP/Sentinel-${{ steps.version.outputs.version }}.apk"
+          cp "$APK" "$OUT"
+          SHA256=$(sha256sum "$OUT" | awk '{print $1}')
+          {
+            echo "path=$OUT"
+            echo "size=$SIZE"
+            echo "sha256=$SHA256"
+            echo "fingerprint=$FINGERPRINT"
+            echo "min_sdk=${MIN_SDK:-}"
+          } >> "$GITHUB_OUTPUT"
+          echo "minSdk: ${MIN_SDK:-unknown}  sha256: $SHA256"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sentinel-${{ steps.version.outputs.version }}.apk
+          path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          CODE: ${{ steps.version.outputs.code }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+          APK_SIZE: ${{ steps.apk.outputs.size }}
+          APK_SHA256: ${{ steps.apk.outputs.sha256 }}
+          FINGERPRINT: ${{ steps.apk.outputs.fingerprint }}
+          MIN_SDK: ${{ steps.apk.outputs.min_sdk }}
+        run: |
+          set -euo pipefail
+          case "$MIN_SDK" in
+            23) ANDROID="6.0" ;; 24) ANDROID="7.0" ;; 26) ANDROID="8.0" ;;
+            30) ANDROID="11" ;;  *) ANDROID="" ;;
+          esac
+          NEED="Requires Android $ANDROID or later." ; [ -n "$ANDROID" ] || NEED=""
+          cat > notes.md <<EOF
+          Android release build of Sentinel mobile.
+
+          | | |
+          |---|---|
+          | Version | $VERSION (versionCode $CODE) |
+          | Commit | $GITHUB_SHA |
+          | Size | $APK_SIZE bytes |
+          | SHA-256 | \`$APK_SHA256\` |
+          | Signing certificate (SHA-256) | \`$FINGERPRINT\` |
+
+          **Install:** download the APK below and open it. When Android asks, allow "Install unknown apps" for your browser or file manager. $NEED Built for arm64-v8a and armeabi-v7a.
+
+          On first launch, enter your Sentinel server URL, then Sign in or Register.
+
+          Signed with the project's release key, so future versions install over this one.
+          EOF
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "$APK_PATH" \
+              --title "Sentinel $VERSION — Android" \
+              --notes-file notes.md \
+              --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets --jq '"release: " + .url, (.assets[] | "asset: \(.name) (\(.size) bytes)"'

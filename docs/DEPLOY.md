@@ -73,9 +73,10 @@ instantly — see the README's zero-delay contract.
 
 ## 6. Mobile APK
 
-The `build-apk` workflow (manual dispatch or `v*` tag) runs the Expo app through prebuild +
-gradle with an ephemeral keystore and uploads the APK. Point the app's Setup screen at your
-deployed URL.
+The `build-apk` workflow (manual dispatch or a `v*` tag matching `mobile/app.json`) runs the
+Expo app through prebuild + Gradle, signs it with the project's release key (Actions secrets
+`ANDROID_KEYSTORE_*`), verifies the signer, and publishes `Sentinel-<version>.apk` as a GitHub
+Release. Point the app's Setup screen at your deployed URL. Details: `mobile/README.md`.
 
 ## Verification ritual
 

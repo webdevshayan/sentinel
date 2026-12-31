@@ -1,0 +1,8 @@
+<!-- Android 13+ themed icon: single-colour silhouette. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <g transform="translate(256 256) scale(0.86) translate(-256 -256)" fill="#ffffff">
+    <path d="M256 84 L396 256 L256 428 L116 256 Z" fill="none" stroke="#ffffff" stroke-width="28" stroke-linejoin="round"/>
+    <path d="M256 168 L324 256 L256 344 L188 256 Z"/>
+    <circle cx="256" cy="256" r="26" fill="#00000000"/>
+  </g>
+</svg>

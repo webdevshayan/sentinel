@@ -6,12 +6,21 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0d0d0d",
+    "icon": "./assets/icon.png",
     "android": {
       "package": "dev.shayan.sentinel",
-      "versionCode": 1
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/monochrome-icon.png",
+        "backgroundColor": "#0d0d0d"
+      }
     },
     "platforms": [
       "android"
+    ],
+    "plugins": [
+      "./app.plugin.js"
     ]
   }
 }
