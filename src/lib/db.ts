@@ -86,7 +86,11 @@ export function db(): Adapter {
       "No DATABASE_URL configured. Set DATABASE_URL to a libsql:// (Turso) or postgres:// URL.",
     );
   }
-  const authToken = process.env.TURSO_AUTH_TOKEN ?? "";
+  // Turso auth token. TURSO_AUTH_TOKEN is the documented name; DATABASE_AUTH_TOKEN
+  // is accepted as an alias — it is the name the Vercel dashboard integration
+  // provisions, and the brain must not 401 against Turso just because the token
+  // landed under that key.
+  const authToken = process.env.TURSO_AUTH_TOKEN ?? process.env.DATABASE_AUTH_TOKEN ?? "";
   const adapter = url.startsWith("libsql://") || url.startsWith("file:")
     ? libsqlAdapter(url, authToken)
     : postgresAdapter(url);

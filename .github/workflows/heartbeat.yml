@@ -20,3 +20,5 @@ jobs:
           echo "tick status: $STATUS"
           cat /tmp/tick.json || true
           if [ "$STATUS" = "000" ]; then echo "endpoint unreachable"; exit 1; fi
+          # A 4xx/5xx (bad secret, DB down, …) is a dead pulse — fail loudly, never green.
+          case "$STATUS" in 2*) ;; *) echo "tick rejected: HTTP $STATUS"; exit 1 ;; esac

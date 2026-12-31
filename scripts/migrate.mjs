@@ -19,7 +19,7 @@ const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
 async function main() {
   if (kind === "sqlite") {
     const { createClient } = require("@libsql/client");
-    const client = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN ?? "" });
+    const client = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN ?? process.env.DATABASE_AUTH_TOKEN ?? "" });
     for (const f of files) {
       const text = await readFile(path.join(dir, f), "utf8");
       const stmts = text.split(";").map((s) => s.replace(/--[^\n]*/g, "").trim()).filter(Boolean);
