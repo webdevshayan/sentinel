@@ -138,16 +138,25 @@ jobs:
           set -euo pipefail
           APK="${{ steps.apk.outputs.path }}"
           echo "build-tools installed: $(ls "$ANDROID_HOME"/build-tools/ | tr '\n' ' ')"
-          BT=$(for d in $(ls -d "$ANDROID_HOME"/build-tools/* | sort -rV); do
-            [ -x "$d/apksigner" ] && { echo "$d"; break; }
-          done)
+          # Prefer the build-tools the app compiles with; fall back to the newest
+          # that actually ships apksigner.
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          if [ ! -x "$BT/apksigner" ]; then
+            BT=$(for d in $(ls -d "$ANDROID_HOME"/build-tools/* | sort -rV); do
+              [ -x "$d/apksigner" ] && { echo "$d"; break; }
+            done)
+          fi
           echo "using build-tools: $BT"
           echo "signature entries: $(unzip -l "$APK" | grep -c "META-INF/.*\.(SF\|RSA\|EC\|DSA)" || true) JAR entries"
 
           # Signer: must be the repo's release certificate, not the RN template's
           # debug key. Output goes to the log so a failure explains itself.
           "$BT/apksigner" verify --print-certs --verbose "$APK" 2>&1 | tee certs.txt
-          FINGERPRINT=$(grep "Signer #1 certificate SHA-256 digest" certs.txt | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
+          grep -q "^Number of signers: 1$" certs.txt
+          # apksigner wording differs across build-tools ("Signer #1 certificate
+          # SHA-256 digest" vs "V2 Signer: certificate SHA-256 digest"), so match
+          # on the part they share.
+          FINGERPRINT=$(grep -i "certificate SHA-256 digest" certs.txt | head -1 | awk -F': ' '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
           echo "signer sha256: $FINGERPRINT"
           if [ "$FINGERPRINT" != "$EXPECTED_SIGNER_SHA256" ]; then
             echo "::error::APK is signed by the wrong certificate (expected $EXPECTED_SIGNER_SHA256)"
