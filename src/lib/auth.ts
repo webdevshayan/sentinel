@@ -1,5 +1,5 @@
 import { ensureDb } from "@/lib/db";
-import { hashPassword, verifyPassword, signSession, verifySession } from "@/lib/crypto";
+import { hashPassword, verifyPassword, signSession, verifySession, constantTimeEqual } from "@/lib/crypto";
 import { ulid, token } from "@/lib/ids";
 import { HttpError } from "@/lib/http";
 import type { Row } from "@/lib/db";
@@ -91,7 +91,7 @@ export async function requireUser(request: Request): Promise<User> {
 export async function requireBearer(request: Request, expectedToken: string): Promise<void> {
   const header = request.headers.get("authorization") ?? "";
   const got = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!got || got !== expectedToken) throw new HttpError(401, "bad or missing bearer token");
+  if (!got || !constantTimeEqual(got, expectedToken)) throw new HttpError(401, "bad or missing bearer token");
 }
 
 export function newWebhookToken(): string {
