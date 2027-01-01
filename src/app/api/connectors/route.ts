@@ -1,3 +1,4 @@
+import { assertPublicUrl } from "@/lib/nodes";
 import { requireUser } from "@/lib/auth";
 import { handleRoute, readJsonBody, errorResponse, jsonResponse } from "@/lib/http";
 import { listConnectors, addConnector, deleteConnector } from "@/lib/mcp";
@@ -18,6 +19,11 @@ export async function POST(request: Request): Promise<Response> {
     const name = String(body.name ?? "").trim();
     const url = String(body.url ?? "").trim();
     if (!name || !/^https?:\/\//.test(url)) return errorResponse("name and https URL required");
+    try {
+      await assertPublicUrl(url);
+    } catch (e) {
+      return errorResponse(e instanceof Error ? e.message : "URL rejected");
+    }
     const connector = await addConnector(user.id, name, url, String(body.token ?? ""), { allowTools: body.allowTools ?? [] });
     return jsonResponse({ connector }, 201);
   });

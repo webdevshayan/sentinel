@@ -34,8 +34,13 @@ export async function tick(userId?: string): Promise<TickResult> {
 
   // de-dup concurrent ticks across serverless instances
   const lockKey = `tick.${Math.floor(now / 60_000)}`;
-  const lock = await db.q("SELECT value FROM sg_tick_state WHERE key = ?", [lockKey]);
-  if (lock.length > 0 && String(lock[0]!.value) === "done") {
+  // Claim the minute atomically (INSERT .. DO NOTHING): a read-only "done"
+  // check let two concurrent ticks both pass and run everything twice.
+  const claim = await db.q(
+    "INSERT INTO sg_tick_state (key, value) VALUES (?, 'running') ON CONFLICT (key) DO NOTHING RETURNING key",
+    [lockKey],
+  );
+  if (claim.length === 0) {
     return { ...result, skippedReason: "already ticked this minute" };
   }
 

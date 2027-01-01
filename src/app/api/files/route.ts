@@ -10,10 +10,13 @@ export async function GET(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.searchParams.get("path");
     if (path !== null) {
+      if (path.includes("..")) return errorResponse("path traversal rejected");
       const file = await readFile(user.id, path);
       return jsonResponse({ file });
     }
-    const listing = await listFiles(user.id, url.searchParams.get("dir") ?? "/");
+    const dir = url.searchParams.get("dir") ?? "/";
+    if (dir.includes("..")) return errorResponse("path traversal rejected");
+    const listing = await listFiles(user.id, dir);
     return jsonResponse(listing);
   });
 }

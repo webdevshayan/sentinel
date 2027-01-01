@@ -63,6 +63,42 @@ export async function nodeUrl(userId: string, id: string): Promise<string> {
   return String(row.url).replace(/\/$/, "");
 }
 
+/** SSRF guard: scheme check, literal/private IP rejection, and a DNS-resolve
+ *  check so a hostname pointing at 169.254.169.254 or RFC1918 is refused. */
+export async function assertPublicUrl(raw: string): Promise<void> {
+  let u: URL;
+  try { u = new URL(raw); } catch { throw new Error("invalid URL"); }
+  if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("only http(s) URLs are allowed");
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal") || host.endsWith(".local")) {
+    throw new Error("internal hosts are not allowed");
+  }
+  const isBlockedIp = (ip: string): boolean => {
+    if (ip.includes(":")) {
+      const v = ip.toLowerCase();
+      return v === "::1" || v === "::" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80");
+    }
+    const m = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (!m) return false;
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return a >= 224;
+  };
+  if (isBlockedIp(host)) throw new Error("private addresses are not allowed");
+  try {
+    const { promises: dns } = await import("node:dns");
+    const addrs = await dns.lookup(host, { all: true });
+    if (addrs.some((a) => isBlockedIp(a.address))) throw new Error("host resolves to a private address");
+  } catch (e) {
+    if (e instanceof Error && e.message === "host resolves to a private address") throw e;
+    // unresolvable hosts fail the fetch itself
+  }
+}
+
 export interface NodeCallResult<T = Record<string, unknown>> {
   ok: boolean;
   data?: T;
@@ -77,6 +113,7 @@ export async function nodeCall<T = Record<string, unknown>>(
   timeoutMs = 30_000,
 ): Promise<NodeCallResult<T>> {
   const [url, secret] = await Promise.all([nodeUrl(userId, nodeId), nodeSecret(userId, nodeId)]);
+  await assertPublicUrl(url);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
