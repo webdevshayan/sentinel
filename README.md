@@ -42,8 +42,8 @@ code. MIT licensed, forkable, self-hostable.
 Adding more keys must never make the first successful call slower. Sentinel guarantees it three ways:
 
 1. **Clock-math recovery** — a key whose rate-limit reset instant has passed is healthy again without any request.
-2. **Healthy-only selection** — the pool picks the least-recently-used *healthy* key; dead keys are never tried.
-3. **Same-request failover** — if a call still fails (429/quota), that key is marked with the provider's own reset hint and the next healthy key serves the *same* request. The 5-minute heartbeat probes exhausted keys out-of-band so recovery is pre-warmed.
+2. **Healthy-only selection**, the pool picks the least-recently-used *healthy* key; dead keys are never tried.
+3. **Same-request failover**, if a call still fails (429/quota), that key is marked with the provider's own reset hint and the next healthy key serves the *same* request. The 5-minute heartbeat probes exhausted keys out-of-band so recovery is pre-warmed.
 
 The same breaker governs browser provider keys.
 
