@@ -65,6 +65,10 @@ npm ci && npm run dev         # schema auto-migrates on boot
 
 Full deploy (Vercel + Turso + heartbeat + APK): [docs/DEPLOY.md](docs/DEPLOY.md).
 
+## Behind the code
+
+This project is built AI-assisted, and the git history shows it: some commits were written by coding agents working from a task plan, and the issue tracker mixes agent-opened plan items with human review findings. What stays human: the direction, the tradeoffs, and the sign-off on what ships. Security incidents are documented in docs/SECURITY.md rather than scrubbed.
+
 ## License
 
 [MIT](LICENSE) — © Shayan Ali Jalbani. Clean-room: no proprietary code from any reference product.
